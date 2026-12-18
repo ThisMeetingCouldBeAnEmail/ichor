@@ -28,12 +28,6 @@ python3 -m http.server 8000
 
 Then open http://localhost:8000.
 
-## Publish on GitHub Pages
-
-1. Push this repository to GitHub, with `main` as the default branch.
-2. In **Settings → Pages**, set **Source** to **GitHub Actions**.
-3. The `Deploy to GitHub Pages` workflow publishes the site on every push to `main`.
-
 ## Refresh the game data
 
 Gods, abilities, items and icons come from the [SMITE 2 Wiki](https://wiki.smite2.com/). To rebuild them after a patch:
