@@ -1,0 +1,28 @@
+name: Refresh game data
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r scripts/requirements.txt
+      - run: python scripts/build_data.py
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: data-refresh
+          title: Refresh game data from the SMITE 2 Wiki
+          commit-message: Refresh game data from the SMITE 2 Wiki
+          body: Gods, abilities, items and icons rebuilt by `scripts/build_data.py`. Check the damage numbers for a familiar build before merging.
+          delete-branch: true
