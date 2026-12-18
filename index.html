@@ -139,7 +139,7 @@
 <footer>
  <div class="wrap">
   <p>Ichor is a fan-made tool and is not affiliated with or endorsed by Hi-Rez Studios. SMITE, god and item names, and game art belong to Hi-Rez Studios.</p>
-  <p>Game data and icons come from the <a href="https://wiki.smite2.com/">SMITE 2 Wiki</a> (text under CC BY-NC-SA 3.0). God stats are from patch <span id="patch">0.48</span>.</p>
+  <p>Game data and icons come from the <a href="https://wiki.smite2.com/">SMITE 2 Wiki</a> (text under CC BY-NC-SA 3.0). Data from patch <span id="patch">0.48</span><span id="updated"></span>. It updates on its own after each patch.</p>
  </div>
 </footer>
 
@@ -154,6 +154,7 @@
  </div>
 </dialog>
 
+<div class="toast upd" id="upd" role="status" hidden><span id="newData"></span><button class="btn pri" id="updReload">Reload</button><button class="btn ghost" id="updLater">Later</button></div>
 <div class="toast" id="toast" role="status" hidden><span id="toastMsg"></span><button class="btn" id="toastUndo">Undo</button></div>
 <div class="mbar" aria-hidden="true"><div><b id="mCombo">–</b>combo</div><div><b id="mDps">–</b>DPS</div><div><b id="mTtk">–</b>to kill</div></div>
 

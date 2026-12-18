@@ -6,14 +6,17 @@ Usage:
     python scripts/build_data.py --no-images  # refresh numbers only, keep the current sprites
 
 Writes:
-    data/data.json            gods, abilities and items
+    data/data.json            gods, abilities and items, with a meta block (version, patch, updated)
+    data/version.json         just the meta block, polled by open pages to spot new data
     assets/img/gods.webp      god portraits, 96 px, 16 per row
     assets/img/items.webp     item icons, 64 px, 16 per row
     assets/img/abil.webp      ability icons, 48 px, 24 per row
 
 The wiki sits behind a CDN that refuses some HTTP clients, so requests go through curl.
 """
-import argparse, json, math, pathlib, re, subprocess, sys, time, urllib.parse
+import argparse, hashlib, json, math, pathlib, re, subprocess, sys, time, urllib.parse
+from collections import Counter
+from datetime import datetime, timezone
 from concurrent.futures import ThreadPoolExecutor
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -86,7 +89,7 @@ def scaling(v):
     return [float(s.group(1)) if s else 0, float(i.group(1)) if i else 0]
 
 
-NOT_DAMAGE = re.compile(r"Scaling|Mitigation|Taken|Reduction|Increase|Heal|Shield|Protection|Multiplier|Bonus Damage Per|Minion|Structure|Jungle", re.I)
+NOT_DAMAGE = re.compile(r"Scaling|Mitigation|Taken|Reduction|Reduced|Increase|Heal|Shield|Protection|Multiplier|Bonus Damage Per|Minion|Structure|Jungle", re.I)
 SLOTS = ("Passive", "1st Ability", "2nd Ability", "3rd Ability", "Ultimate", "4th Ability")
 
 
@@ -115,7 +118,7 @@ def parse_kit(n, text, icons, tag):
                 r = [0.0] * 5  # damage is only a share of a stat
             else:
                 r = ranks(val)
-                if not r or max(r) == 0:
+                if not r or max(r) <= 0 or min(r) < 0:
                     continue
                 sk = next((by_label[c] for c in (lab + " Scaling", lab.replace("Damage", "Damage Scaling")) if c in by_label), None)
                 s = scaling(sk if sk is not None else val)
@@ -284,9 +287,26 @@ def main():
     for i in items:
         i["ic"] = index.get(i["ic"])
 
-    out = ROOT / "data" / "data.json"
-    out.write_text(json.dumps({"sheets": dims, "gods": gods, "items": items}, separators=(",", ":")))
-    print(f"Wrote {out.relative_to(ROOT)}: {len(gods)} gods, {len(items)} items")
+    write(gods, items, dims)
+
+
+def write(gods, items, dims):
+    """Write data.json and version.json. The version changes only when the content or the sprites change."""
+    body = {"sheets": dims, "gods": gods, "items": items}
+    h = hashlib.sha256(json.dumps(body, sort_keys=True).encode())
+    for name in sorted(dims):
+        h.update((ROOT / "assets" / "img" / f"{name}.webp").read_bytes())
+    version = h.hexdigest()[:12]
+    patches = Counter(g["pv"] for g in gods if g["pv"])
+    out, vfile = ROOT / "data" / "data.json", ROOT / "data" / "version.json"
+    old = json.loads(vfile.read_text()) if vfile.exists() else {}
+    changed = old.get("version") != version
+    meta = {"version": version, "patch": patches.most_common(1)[0][0] if patches else "",
+            "updated": datetime.now(timezone.utc).strftime("%Y-%m-%d") if changed else old.get("updated", "")}
+    out.write_text(json.dumps({"meta": meta, **body}, separators=(",", ":")))
+    vfile.write_text(json.dumps(meta, indent=1) + "\n")
+    print(f"Wrote {out.relative_to(ROOT)}: {len(gods)} gods, {len(items)} items, patch {meta['patch']}, "
+          f"version {version} ({'changed' if changed else 'unchanged'})")
 
 
 if __name__ == "__main__":

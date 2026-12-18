@@ -8,12 +8,12 @@ const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); re
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} };
 
 /* sprite sheets: [file, columns, rows] */
-let SHEETS = {};
+let SHEETS = {}, VER = '';
 const sp = (ic, px) => {
   const size = px ? `width:${px}px;height:${px}px;` : '';
   if (!ic) return `<span class="sp" style="${size}"></span>`;
   const [f, c, r] = ic, [C, R] = SHEETS[f];
-  return `<span class="sp" style="${size}background-image:url(assets/img/${f}.webp);background-size:${C * 100}% ${R * 100}%;background-position:${c / (C - 1) * 100}% ${r / (R - 1) * 100}%"></span>`;
+  return `<span class="sp" style="${size}background-image:url(assets/img/${f}.webp?v=${VER});background-size:${C * 100}% ${R * 100}%;background-position:${c / (C - 1) * 100}% ${r / (R - 1) * 100}%"></span>`;
 };
 const ROLES = ['All', 'Solo', 'Jungle', 'Mid', 'Carry', 'Support'];
 const CATS = [['all', 'All'], ['o', 'Offensive'], ['d', 'Defensive'], ['h', 'Hybrid'], ['s', 'Starter']];
@@ -284,6 +284,26 @@ document.addEventListener('input', e => {
   calc();
 });
 
+/* ---------- new game data ----------
+   The auto-update workflow redeploys the site after a patch. Open pages check version.json
+   every 15 minutes and when the tab comes back into view, and offer a reload. */
+function watchForUpdates() {
+  let shown = false;
+  const check = () => {
+    if (shown || !VER || document.hidden) return;
+    fetch('data/version.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(v => {
+      if (!v || !v.version || v.version === VER) return;
+      shown = true;
+      $('newData').textContent = v.patch ? `Game data for patch ${v.patch} is ready.` : 'New game data is ready.';
+      $('upd').hidden = false;
+    }).catch(() => {});
+  };
+  setInterval(check, 15 * 60 * 1000);
+  document.addEventListener('visibilitychange', check);
+}
+$('updReload').onclick = () => location.reload();
+$('updLater').onclick = () => $('upd').hidden = true;
+
 /* ---------- start ---------- */
 const start = d => {
   S = Object.assign(fresh(), load(KEY, null) || load('s2v3', {}), d && d.me ? d : {}); /* s2v3: saved by the earlier version */
@@ -294,9 +314,12 @@ const start = d => {
   $('load').remove(); document.querySelector('main').hidden = false;
   drawAll();
 };
-fetch('data/data.json').then(r => { if (!r.ok) throw 0; return r.json() }).then(D => {
+fetch('data/data.json', { cache: 'no-cache' }).then(r => { if (!r.ok) throw 0; return r.json() }).then(D => {
+  const meta = D.meta || {}; VER = meta.version || '';
+  if (meta.updated) $('updated').textContent = ', updated ' + new Date(meta.updated + 'T12:00:00Z').toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+  watchForUpdates();
   SHEETS = D.sheets; G = D.gods.sort((a, b) => a.n.localeCompare(b.n)); I = D.items;
-  const pv = G.find(g => g.pv)?.pv; if (pv) $('patch').textContent = pv;
+  const pv = meta.patch || G.find(g => g.pv)?.pv; if (pv) $('patch').textContent = pv;
   const h = window.claude?.hot; h?.snapshot(() => S);
   h?.ready ? h.ready(start) : start(h?.data);
 }).catch(() => { $('load').textContent = 'The god and item data could not load. Reload the page to try again.' });
